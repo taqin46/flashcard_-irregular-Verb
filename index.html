@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Irregular Verbs – Flashcard Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --mint:       #A8D5BA;
+    --mint-light: #C8E6D4;
+    --mint-pale:  #EAF6EF;
+    --deep:       #1A4731;
+    --deep-mid:   #2D6A4F;
+    --deep-soft:  #3A7D5E;
+    --rose:       #C9956B;
+    --rose-light: #E0B896;
+    --rose-pale:  #FAF0E8;
+    --white:      #FFFFFF;
+    --text-dark:  #1A2C22;
+    --text-mid:   #3D5C48;
+    --shadow:     rgba(26,71,49,.18);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--mint-pale);
+    color: var(--text-dark);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ===== BG TEXTURE ===== */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 10%, rgba(168,213,186,.45) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 50% at 80% 90%, rgba(201,149,107,.22) 0%, transparent 55%);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ===== LAYOUT ===== */
+  #app { position: relative; z-index: 1; }
+
+  .screen { display: none; min-height: 100vh; padding: 2rem; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; }
+
+  /* ===== NAV ===== */
+  nav {
+    width: 100%; max-width: 900px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: .8rem 1.6rem;
+    background: var(--deep);
+    border-radius: 14px;
+    margin-bottom: 2.5rem;
+    box-shadow: 0 4px 20px var(--shadow);
+  }
+  .nav-brand {
+    font-family: 'Playfair Display', serif;
+    color: var(--mint-light);
+    font-size: 1.15rem; letter-spacing: .02em;
+  }
+  .btn-home {
+    background: var(--rose); color: var(--white);
+    border: none; border-radius: 8px;
+    padding: .45rem 1.1rem; font-size: .85rem; font-weight: 600;
+    cursor: pointer; transition: background .2s, transform .15s;
+  }
+  .btn-home:hover { background: var(--rose-light); transform: translateY(-1px); }
+
+  /* ===== HOME ===== */
+  .home-hero {
+    text-align: center; margin-bottom: 3rem;
+  }
+  .home-hero h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.2rem, 5vw, 3.8rem);
+    color: var(--deep);
+    line-height: 1.15;
+  }
+  .home-hero h1 span { color: var(--rose); }
+  .home-hero p {
+    margin-top: .9rem; font-size: 1.05rem;
+    color: var(--text-mid); max-width: 480px; margin-left: auto; margin-right: auto;
+  }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.5rem; width: 100%; max-width: 900px;
+  }
+
+  .menu-card {
+    background: var(--white);
+    border-radius: 18px;
+    padding: 2rem 1.6rem;
+    box-shadow: 0 6px 28px var(--shadow);
+    cursor: pointer;
+    transition: transform .25s, box-shadow .25s;
+    border-top: 5px solid var(--deep-soft);
+    position: relative; overflow: hidden;
+  }
+  .menu-card::after {
+    content: '';
+    position: absolute; bottom: -20px; right: -20px;
+    width: 80px; height: 80px;
+    background: var(--mint-light);
+    border-radius: 50%; opacity: .35;
+    transition: transform .3s;
+  }
+  .menu-card:hover { transform: translateY(-6px); box-shadow: 0 14px 40px var(--shadow); }
+  .menu-card:hover::after { transform: scale(1.6); }
+  .menu-card:nth-child(2) { border-top-color: var(--rose); }
+  .menu-card:nth-child(3) { border-top-color: var(--mint); }
+  .menu-card .icon { font-size: 2.4rem; margin-bottom: .9rem; }
+  .menu-card h2 { font-family: 'Playfair Display', serif; font-size: 1.25rem; color: var(--deep); }
+  .menu-card p { margin-top: .5rem; font-size: .88rem; color: var(--text-mid); line-height: 1.5; }
+
+  /* ===== FLASHCARD SCREEN ===== */
+  .fc-header { text-align: center; margin-bottom: 1.5rem; }
+  .fc-header h2 { font-family: 'Playfair Display', serif; font-size: 1.8rem; color: var(--deep); }
+  .fc-header p { color: var(--text-mid); font-size: .92rem; }
+
+  .progress-bar-wrap {
+    width: 100%; max-width: 600px;
+    height: 7px; background: var(--mint-light);
+    border-radius: 99px; margin-bottom: 1.8rem; overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%; background: var(--deep-soft);
+    border-radius: 99px; transition: width .4s ease;
+  }
+
+  /* Card flip */
+  .fc-stage {
+    perspective: 1200px;
+    width: 100%; max-width: 560px;
+    height: 320px; margin-bottom: 1.8rem; cursor: pointer;
+  }
+  .fc-inner {
+    width: 100%; height: 100%;
+    position: relative; transform-style: preserve-3d;
+    transition: transform .55s cubic-bezier(.4,0,.2,1);
+    border-radius: 22px;
+  }
+  .fc-inner.flipped { transform: rotateY(180deg); }
+
+  .fc-face {
+    position: absolute; inset: 0;
+    backface-visibility: hidden;
+    border-radius: 22px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 2rem;
+    box-shadow: 0 8px 36px var(--shadow);
+  }
+  .fc-front {
+    background: linear-gradient(145deg, var(--deep), var(--deep-mid));
+    color: var(--mint-light);
+  }
+  .fc-back {
+    background: linear-gradient(145deg, var(--white), var(--mint-pale));
+    color: var(--deep);
+    transform: rotateY(180deg);
+  }
+
+  .fc-label {
+    font-size: .75rem; font-weight: 600; letter-spacing: .12em;
+    text-transform: uppercase; opacity: .6; margin-bottom: .6rem;
+  }
+  .fc-word {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    line-height: 1.1; text-align: center;
+  }
+  .fc-sub {
+    margin-top: .5rem; font-size: .88rem; opacity: .65;
+    font-style: italic;
+  }
+  .fc-example {
+    margin-top: 1rem; font-size: .85rem; color: var(--text-mid);
+    text-align: center; line-height: 1.55;
+    background: var(--mint-pale); border-radius: 10px;
+    padding: .6rem 1rem; width: 100%;
+  }
+  .fc-example strong { color: var(--deep-soft); }
+
+  .fc-tap-hint {
+    font-size: .78rem; color: var(--text-mid);
+    opacity: .55; margin-bottom: .8rem;
+    letter-spacing: .04em;
+  }
+
+  .fc-controls {
+    display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center;
+    margin-bottom: 1rem;
+  }
+
+  /* ===== BUTTONS ===== */
+  .btn {
+    border: none; border-radius: 10px;
+    padding: .65rem 1.5rem; font-size: .9rem; font-weight: 600;
+    cursor: pointer; transition: all .2s;
+    font-family: 'DM Sans', sans-serif;
+    display: inline-flex; align-items: center; gap: .45rem;
+  }
+  .btn-primary {
+    background: var(--deep); color: var(--white);
+  }
+  .btn-primary:hover { background: var(--deep-soft); transform: translateY(-2px); }
+
+  .btn-accent {
+    background: var(--rose); color: var(--white);
+  }
+  .btn-accent:hover { background: var(--rose-light); transform: translateY(-2px); }
+
+  .btn-outline {
+    background: transparent; color: var(--deep);
+    border: 2px solid var(--deep-mid);
+  }
+  .btn-outline:hover { background: var(--mint-pale); }
+
+  .btn-shuffle {
+    background: linear-gradient(135deg, var(--rose) 0%, var(--rose-light) 100%);
+    color: var(--white); box-shadow: 0 4px 14px rgba(201,149,107,.4);
+  }
+  .btn-shuffle:hover { filter: brightness(1.08); transform: translateY(-2px); }
+
+  .counter-badge {
+    background: var(--mint-light); color: var(--deep);
+    border-radius: 20px; padding: .3rem .9rem;
+    font-size: .82rem; font-weight: 600;
+    margin-bottom: 1rem;
+  }
+
+  /* ===== SYNONYM GAME ===== */
+  .syn-question {
+    background: var(--white); border-radius: 18px;
+    padding: 2rem; width: 100%; max-width: 580px;
+    box-shadow: 0 6px 28px var(--shadow);
+    margin-bottom: 1.5rem; text-align: center;
+  }
+  .syn-question .q-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; color: var(--rose); font-weight: 600; }
+  .syn-question .q-word { font-family: 'Playfair Display', serif; font-size: 2.4rem; color: var(--deep); margin: .5rem 0; }
+  .syn-question .q-hint { font-size: .88rem; color: var(--text-mid); font-style: italic; }
+
+  .options-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: .9rem; width: 100%; max-width: 580px;
+    margin-bottom: 1.5rem;
+  }
+  .opt-btn {
+    background: var(--white); border: 2px solid var(--mint);
+    border-radius: 12px; padding: .9rem 1.1rem;
+    font-size: .95rem; font-weight: 500; color: var(--deep);
+    cursor: pointer; transition: all .2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .opt-btn:hover { background: var(--mint-pale); border-color: var(--deep-soft); transform: translateY(-2px); }
+  .opt-btn.correct { background: var(--deep); color: var(--white); border-color: var(--deep); }
+  .opt-btn.wrong { background: #fde8e8; border-color: #e57373; color: #b71c1c; }
+
+  /* ===== RESULT MODAL ===== */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(26,71,49,.65);
+    backdrop-filter: blur(6px);
+    z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    animation: fadeIn .3s ease;
+  }
+  .modal-box {
+    background: var(--white); border-radius: 24px;
+    padding: 2.5rem 2rem; text-align: center;
+    max-width: 400px; width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,.3);
+    animation: popIn .4s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes popIn { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .stars-row { display: flex; justify-content: center; gap: .4rem; margin: 1rem 0; }
+  .star {
+    font-size: 2.8rem;
+    animation: starPop .5s cubic-bezier(.34,1.56,.64,1) both;
+    color: #e0b800;
+  }
+  .star.dim { color: #d0d0d0; }
+  .star:nth-child(2) { animation-delay: .15s; }
+  .star:nth-child(3) { animation-delay: .3s; }
+  @keyframes starPop {
+    from { transform: scale(0) rotate(-30deg); opacity: 0; }
+    to   { transform: scale(1) rotate(0deg);  opacity: 1; }
+  }
+  .star.shine {
+    animation: starPop .5s cubic-bezier(.34,1.56,.64,1) both, pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { filter: drop-shadow(0 0 0px #e0b800); }
+    50%      { filter: drop-shadow(0 0 10px #e0b800); }
+  }
+  .modal-score { font-size: 2rem; font-weight: 700; color: var(--deep); }
+  .modal-msg { color: var(--text-mid); margin: .5rem 0 1.5rem; font-size: .95rem; }
+
+  /* ===== ANIMATIONS ===== */
+  .fade-in { animation: fadeSlide .4s ease both; }
+  @keyframes fadeSlide { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 500px) {
+    .options-grid { grid-template-columns: 1fr; }
+    .fc-stage { height: 260px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== HOME ===== -->
+  <section class="screen active" id="screen-home">
+    <nav>
+      <span class="nav-brand">🌿 VerbMaster</span>
+    </nav>
+    <div class="home-hero fade-in">
+      <h1>Master <span>Irregular</span><br>Verbs with Flashcards</h1>
+      <p>Build vocabulary through spaced repetition, examples, and synonym challenges.</p>
+    </div>
+    <div class="card-grid fade-in">
+      <div class="menu-card" onclick="startFC('v1v2')">
+        <div class="icon">🔄</div>
+        <h2>V1 → V2</h2>
+        <p>Practice base form to simple past. Flip the card to reveal the past tense with example sentences.</p>
+      </div>
+      <div class="menu-card" onclick="startFC('v1v2v3')">
+        <div class="icon">📚</div>
+        <h2>V1 → V2 & V3</h2>
+        <p>Master both past simple and past participle forms, complete with example sentences.</p>
+      </div>
+      <div class="menu-card" onclick="startSynonym()">
+        <div class="icon">🧩</div>
+        <h2>Synonym Game</h2>
+        <p>Choose the correct synonym for each verb. Stars await the perfect score!</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== FLASHCARD V1→V2 ===== -->
+  <section class="screen" id="screen-fc">
+    <nav>
+      <span class="nav-brand">🌿 VerbMaster</span>
+      <button class="btn-home" onclick="goHome()">🏠 Home</button>
+    </nav>
+    <div class="fc-header">
+      <h2 id="fc-title">Flashcard</h2>
+      <p id="fc-subtitle">Click the card to flip</p>
+    </div>
+    <div class="counter-badge" id="fc-counter">Card 1 / 10</div>
+    <div class="progress-bar-wrap"><div class="progress-bar-fill" id="fc-progress"></div></div>
+    <p class="fc-tap-hint">👆 Tap card to flip · Use arrows to navigate</p>
+    <div class="fc-stage" id="fc-stage" onclick="flipCard()">
+      <div class="fc-inner" id="fc-inner">
+        <div class="fc-face fc-front">
+          <div class="fc-label">BASE FORM (V1)</div>
+          <div class="fc-word" id="fc-front-word">—</div>
+          <div class="fc-sub" id="fc-front-meaning">meaning</div>
+        </div>
+        <div class="fc-face fc-back">
+          <div class="fc-label" id="fc-back-label">PAST SIMPLE (V2)</div>
+          <div class="fc-word" id="fc-back-word">—</div>
+          <div id="fc-back-v3-row" style="display:none">
+            <div class="fc-label" style="margin-top:.5rem">PAST PARTICIPLE (V3)</div>
+            <div class="fc-word" id="fc-back-v3" style="font-size:1.6rem">—</div>
+          </div>
+          <div class="fc-example" id="fc-back-example"></div>
+        </div>
+      </div>
+    </div>
+    <div class="fc-controls">
+      <button class="btn btn-outline" onclick="prevCard()">← Prev</button>
+      <button class="btn btn-accent btn-shuffle" onclick="reshuffleCards()">🔀 Shuffle Again</button>
+      <button class="btn btn-primary" onclick="nextCard()">Next →</button>
+    </div>
+  </section>
+
+  <!-- ===== SYNONYM GAME ===== -->
+  <section class="screen" id="screen-syn">
+    <nav>
+      <span class="nav-brand">🌿 VerbMaster</span>
+      <button class="btn-home" onclick="goHome()">🏠 Home</button>
+    </nav>
+    <div class="fc-header">
+      <h2>Synonym Game</h2>
+      <p>Choose the synonym that best matches the verb</p>
+    </div>
+    <div class="counter-badge" id="syn-counter">Q 1 / 10</div>
+    <div class="progress-bar-wrap"><div class="progress-bar-fill" id="syn-progress"></div></div>
+    <div class="syn-question fade-in" id="syn-q-box">
+      <div class="q-label">Find the synonym of</div>
+      <div class="q-word" id="syn-qword">—</div>
+      <div class="q-hint" id="syn-qhint">—</div>
+    </div>
+    <div class="options-grid" id="syn-options"></div>
+    <button class="btn btn-shuffle" onclick="reshuffleSyn()">🔀 New Round</button>
+  </section>
+
+</div>
+
+<!-- Result Modal -->
+<div class="modal-overlay" id="result-modal" style="display:none">
+  <div class="modal-box">
+    <div style="font-size:1.1rem;font-weight:700;color:var(--deep);margin-bottom:.3rem">Round Complete!</div>
+    <div class="stars-row" id="stars-row"></div>
+    <div class="modal-score" id="modal-score">0 / 10</div>
+    <div class="modal-msg" id="modal-msg">Keep practising!</div>
+    <button class="btn btn-primary" onclick="closeModal();reshuffleSyn()">🔀 Play Again</button>
+    &nbsp;
+    <button class="btn btn-outline" onclick="closeModal();goHome()">🏠 Home</button>
+  </div>
+</div>
+
+<script>
+// ===================== DATA =====================
+const verbs = [
+  { v1:'arise',   v2:'arose',    v3:'arisen',    meaning:'to come into existence',  ex2:'A problem arose during the meeting.', ex3:'Several issues have arisen since then.' },
+  { v1:'be',      v2:'was/were', v3:'been',      meaning:'to exist or live',        ex2:'She was happy yesterday.', ex3:'He has been tired all day.' },
+  { v1:'bear',    v2:'bore',     v3:'borne',     meaning:'to carry or endure',      ex2:'She bore the pain bravely.', ex3:'He has borne the responsibility alone.' },
+  { v1:'beat',    v2:'beat',     v3:'beaten',    meaning:'to strike repeatedly',    ex2:'Our team beat theirs last night.', ex3:'They have beaten us three times.' },
+  { v1:'become',  v2:'became',   v3:'become',    meaning:'to start to be',          ex2:'She became a doctor.', ex3:'He has become famous.' },
+  { v1:'begin',   v2:'began',    v3:'begun',     meaning:'to start',                ex2:'The show began at 8 pm.', ex3:'We have already begun the project.' },
+  { v1:'bite',    v2:'bit',      v3:'bitten',    meaning:'to cut with teeth',       ex2:'The dog bit the postman.', ex3:'I have been bitten by a mosquito.' },
+  { v1:'blow',    v2:'blew',     v3:'blown',     meaning:'to move air',             ex2:'The wind blew hard.', ex3:'The candles were blown out.' },
+  { v1:'break',   v2:'broke',    v3:'broken',    meaning:'to shatter or damage',    ex2:'He broke the window.', ex3:'The glass has been broken.' },
+  { v1:'bring',   v2:'brought',  v3:'brought',   meaning:'to carry toward speaker', ex2:'She brought flowers.', ex3:'He has brought his laptop.' },
+  { v1:'build',   v2:'built',    v3:'built',     meaning:'to construct',            ex2:'They built a new house.', ex3:'The bridge has been built.' },
+  { v1:'burn',    v2:'burnt',    v3:'burnt',     meaning:'to be on fire',           ex2:'The candle burnt all night.', ex3:'The forest has been burnt.' },
+  { v1:'buy',     v2:'bought',   v3:'bought',    meaning:'to purchase',             ex2:'I bought new shoes.', ex3:'She has bought a car.' },
+  { v1:'catch',   v2:'caught',   v3:'caught',    meaning:'to capture or grab',      ex2:'He caught the ball.', ex3:'The thief has been caught.' },
+  { v1:'choose',  v2:'chose',    v3:'chosen',    meaning:'to select',               ex2:'She chose the blue dress.', ex3:'He has been chosen for the role.' },
+  { v1:'come',    v2:'came',     v3:'come',      meaning:'to move toward',          ex2:'She came home late.', ex3:'He has come a long way.' },
+  { v1:'cost',    v2:'cost',     v3:'cost',      meaning:'to have a price of',      ex2:'The meal cost $20.', ex3:'It has cost us a lot.' },
+  { v1:'cut',     v2:'cut',      v3:'cut',       meaning:'to divide with a blade',  ex2:'She cut the cake.', ex3:'The ribbon has been cut.' },
+  { v1:'dig',     v2:'dug',      v3:'dug',       meaning:'to excavate',             ex2:'They dug a well.', ex3:'A tunnel has been dug.' },
+  { v1:'do',      v2:'did',      v3:'done',      meaning:'to perform an action',    ex2:'He did his homework.', ex3:'The work has been done.' },
+  { v1:'draw',    v2:'drew',     v3:'drawn',     meaning:'to sketch or pull',       ex2:'She drew a picture.', ex3:'The curtains were drawn.' },
+  { v1:'drink',   v2:'drank',    v3:'drunk',     meaning:'to consume liquid',       ex2:'He drank the coffee.', ex3:'All the water has been drunk.' },
+  { v1:'drive',   v2:'drove',    v3:'driven',    meaning:'to operate a vehicle',    ex2:'She drove to work.', ex3:'He has driven 500 miles today.' },
+  { v1:'eat',     v2:'ate',      v3:'eaten',     meaning:'to consume food',         ex2:'They ate dinner together.', ex3:'All the cake has been eaten.' },
+  { v1:'fall',    v2:'fell',     v3:'fallen',    meaning:'to drop downward',        ex2:'The leaves fell early.', ex3:'Night has fallen.' },
+  { v1:'feel',    v2:'felt',     v3:'felt',      meaning:'to sense or experience',  ex2:'I felt cold.', ex3:'She has felt this way before.' },
+  { v1:'fight',   v2:'fought',   v3:'fought',    meaning:'to struggle against',     ex2:'They fought bravely.', ex3:'He has fought his whole career.' },
+  { v1:'find',    v2:'found',    v3:'found',     meaning:'to discover',             ex2:'She found her keys.', ex3:'A cure has been found.' },
+  { v1:'fly',     v2:'flew',     v3:'flown',     meaning:'to move through the air', ex2:'The bird flew away.', ex3:'He has flown to Paris.' },
+  { v1:'forget',  v2:'forgot',   v3:'forgotten', meaning:'to fail to remember',     ex2:'She forgot his name.', ex3:'I have forgotten the password.' },
+  { v1:'forgive', v2:'forgave',  v3:'forgiven',  meaning:'to pardon someone',       ex2:'She forgave him instantly.', ex3:'He has been forgiven.' },
+  { v1:'freeze',  v2:'froze',    v3:'frozen',    meaning:'to turn to ice',          ex2:'The lake froze overnight.', ex3:'Time seemed to have frozen.' },
+  { v1:'get',     v2:'got',      v3:'got/gotten',meaning:'to obtain or receive',    ex2:'She got a gift.', ex3:'He has gotten better.' },
+  { v1:'give',    v2:'gave',     v3:'given',     meaning:'to hand over',            ex2:'He gave me a book.', ex3:'Instructions have been given.' },
+  { v1:'go',      v2:'went',     v3:'gone',      meaning:'to move away',            ex2:'She went to school.', ex3:'He has gone home.' },
+  { v1:'grow',    v2:'grew',     v3:'grown',     meaning:'to increase in size',     ex2:'The plant grew quickly.', ex3:'They have grown apart.' },
+  { v1:'have',    v2:'had',      v3:'had',       meaning:'to possess',              ex2:'I had a dream.', ex3:'She has had a hard day.' },
+  { v1:'hear',    v2:'heard',    v3:'heard',     meaning:'to perceive sound',       ex2:'He heard a noise.', ex3:'Nothing has been heard since.' },
+  { v1:'hide',    v2:'hid',      v3:'hidden',    meaning:'to conceal',              ex2:'She hid the presents.', ex3:'The truth has been hidden.' },
+  { v1:'hit',     v2:'hit',      v3:'hit',       meaning:'to strike',               ex2:'He hit the target.', ex3:'The record has been hit.' },
+  { v1:'hold',    v2:'held',     v3:'held',      meaning:'to grasp',                ex2:'She held his hand.', ex3:'A meeting was held yesterday.' },
+  { v1:'hurt',    v2:'hurt',     v3:'hurt',      meaning:'to cause pain',           ex2:'I hurt my knee.', ex3:'She has hurt her feelings.' },
+  { v1:'keep',    v2:'kept',     v3:'kept',      meaning:'to retain',               ex2:'He kept the secret.', ex3:'She has kept her promise.' },
+  { v1:'know',    v2:'knew',     v3:'known',     meaning:'to have knowledge of',    ex2:'She knew the answer.', ex3:'He has known her for years.' },
+  { v1:'lay',     v2:'laid',     v3:'laid',      meaning:'to put down flat',        ex2:'She laid the table.', ex3:'The foundation has been laid.' },
+  { v1:'lead',    v2:'led',      v3:'led',       meaning:'to guide',                ex2:'She led the team.', ex3:'The investigation was led by him.' },
+  { v1:'learn',   v2:'learnt',   v3:'learnt',    meaning:'to acquire knowledge',    ex2:'He learnt French in Paris.', ex3:'Much has been learnt this year.' },
+  { v1:'leave',   v2:'left',     v3:'left',      meaning:'to depart',               ex2:'She left early.', ex3:'He has left the company.' },
+  { v1:'lend',    v2:'lent',     v3:'lent',      meaning:'to give temporarily',     ex2:'He lent me his pen.', ex3:'Money has been lent to them.' },
+  { v1:'let',     v2:'let',      v3:'let',       meaning:'to allow',                ex2:'She let him in.', ex3:'It has been let go.' },
+  { v1:'lie',     v2:'lay',      v3:'lain',      meaning:'to recline',              ex2:'He lay on the grass.', ex3:'The book has lain there for days.' },
+  { v1:'light',   v2:'lit',      v3:'lit',       meaning:'to ignite',               ex2:'She lit a candle.', ex3:'The stage was lit beautifully.' },
+  { v1:'lose',    v2:'lost',     v3:'lost',      meaning:'to misplace or fail',     ex2:'He lost his wallet.', ex3:'She has lost confidence.' },
+  { v1:'make',    v2:'made',     v3:'made',      meaning:'to create or produce',    ex2:'She made a cake.', ex3:'Progress has been made.' },
+  { v1:'mean',    v2:'meant',    v3:'meant',     meaning:'to intend or signify',    ex2:'He meant no harm.', ex3:'Nothing was meant to happen.' },
+  { v1:'meet',    v2:'met',      v3:'met',       meaning:'to encounter',            ex2:'They met at the cafe.', ex3:'Deadlines have been met.' },
+  { v1:'pay',     v2:'paid',     v3:'paid',      meaning:'to give money',           ex2:'She paid the bill.', ex3:'All debts have been paid.' },
+  { v1:'put',     v2:'put',      v3:'put',       meaning:'to place',                ex2:'He put the book down.', ex3:'A plan has been put in place.' },
+  { v1:'read',    v2:'read',     v3:'read',      meaning:'to look at text',         ex2:'She read the letter.', ex3:'The report has been read.' },
+  { v1:'ride',    v2:'rode',     v3:'ridden',    meaning:'to sit on and travel',    ex2:'He rode a horse.', ex3:'She has ridden bikes since childhood.' },
+  { v1:'ring',    v2:'rang',     v3:'rung',      meaning:'to make a bell sound',    ex2:'The phone rang.', ex3:'The bell has rung three times.' },
+  { v1:'rise',    v2:'rose',     v3:'risen',     meaning:'to move upward',          ex2:'The sun rose at 6am.', ex3:'Prices have risen this year.' },
+  { v1:'run',     v2:'ran',      v3:'run',       meaning:'to move fast on foot',    ex2:'She ran a marathon.', ex3:'He has run the company for years.' },
+  { v1:'say',     v2:'said',     v3:'said',      meaning:'to speak words',          ex2:'He said goodbye.', ex3:'Everything has been said.' },
+  { v1:'see',     v2:'saw',      v3:'seen',      meaning:'to perceive with eyes',   ex2:'She saw a rainbow.', ex3:'The results have been seen.' },
+  { v1:'sell',    v2:'sold',     v3:'sold',      meaning:'to exchange for money',   ex2:'He sold his car.', ex3:'All tickets have been sold.' },
+  { v1:'send',    v2:'sent',     v3:'sent',      meaning:'to dispatch',             ex2:'She sent an email.', ex3:'A message has been sent.' },
+  { v1:'set',     v2:'set',      v3:'set',       meaning:'to place or fix',         ex2:'He set the table.', ex3:'A record has been set.' },
+  { v1:'shake',   v2:'shook',    v3:'shaken',    meaning:'to move rapidly',         ex2:'She shook his hand.', ex3:'The city was shaken by the quake.' },
+  { v1:'shine',   v2:'shone',    v3:'shone',     meaning:'to emit light',           ex2:'The sun shone brightly.', ex3:'Stars have shone above us.' },
+  { v1:'shoot',   v2:'shot',     v3:'shot',      meaning:'to fire a projectile',    ex2:'He shot the basketball.', ex3:'The scene was shot in Paris.' },
+  { v1:'show',    v2:'showed',   v3:'shown',     meaning:'to display or reveal',    ex2:'She showed me her drawing.', ex3:'Results have been shown.' },
+  { v1:'shrink',  v2:'shrank',   v3:'shrunk',    meaning:'to become smaller',       ex2:'The shirt shrank in the wash.', ex3:'The budget has shrunk.' },
+  { v1:'shut',    v2:'shut',     v3:'shut',      meaning:'to close',                ex2:'She shut the door.', ex3:'The shop has been shut.' },
+  { v1:'sing',    v2:'sang',     v3:'sung',      meaning:'to make music vocally',   ex2:'She sang a lullaby.', ex3:'The anthem has been sung.' },
+  { v1:'sink',    v2:'sank',     v3:'sunk',      meaning:'to go below surface',     ex2:'The ship sank.', ex3:'The boat has sunk.' },
+  { v1:'sit',     v2:'sat',      v3:'sat',       meaning:'to rest on a seat',       ex2:'He sat by the window.', ex3:'She has sat here all morning.' },
+  { v1:'sleep',   v2:'slept',    v3:'slept',     meaning:'to rest unconsciously',   ex2:'The baby slept all night.', ex3:'I have slept for 10 hours.' },
+  { v1:'speak',   v2:'spoke',    v3:'spoken',    meaning:'to say words',            ex2:'She spoke clearly.', ex3:'French is spoken here.' },
+  { v1:'spend',   v2:'spent',    v3:'spent',     meaning:'to use money or time',    ex2:'He spent all his money.', ex3:'Years have been spent on this.' },
+  { v1:'stand',   v2:'stood',    v3:'stood',     meaning:'to be on one\'s feet',    ex2:'She stood by the door.', ex3:'He has stood firm on his decision.' },
+  { v1:'steal',   v2:'stole',    v3:'stolen',    meaning:'to take illegally',       ex2:'Someone stole my bag.', ex3:'The painting has been stolen.' },
+  { v1:'stick',   v2:'stuck',    v3:'stuck',     meaning:'to adhere',               ex2:'The stamp stuck to the envelope.', ex3:'It has been stuck for hours.' },
+  { v1:'sting',   v2:'stung',    v3:'stung',     meaning:'to prick painfully',      ex2:'A bee stung him.', ex3:'He has been stung twice today.' },
+  { v1:'strike',  v2:'struck',   v3:'struck',    meaning:'to hit',                  ex2:'Lightning struck the tree.', ex3:'A deal has been struck.' },
+  { v1:'swear',   v2:'swore',    v3:'sworn',     meaning:'to take an oath',         ex2:'She swore to tell the truth.', ex3:'An oath has been sworn.' },
+  { v1:'swim',    v2:'swam',     v3:'swum',      meaning:'to move through water',   ex2:'He swam across the lake.', ex3:'She has swum here since age five.' },
+  { v1:'swing',   v2:'swung',    v3:'swung',     meaning:'to move back and forth',  ex2:'The child swung happily.', ex3:'The door was swung open.' },
+  { v1:'take',    v2:'took',     v3:'taken',     meaning:'to carry away',           ex2:'She took the last piece.', ex3:'Action has been taken.' },
+  { v1:'teach',   v2:'taught',   v3:'taught',    meaning:'to instruct',             ex2:'He taught biology for years.', ex3:'English is taught here.' },
+  { v1:'tear',    v2:'tore',     v3:'torn',      meaning:'to rip',                  ex2:'She tore the paper.', ex3:'The fabric has been torn.' },
+  { v1:'tell',    v2:'told',     v3:'told',      meaning:'to inform',               ex2:'He told us a story.', ex3:'The truth has been told.' },
+  { v1:'think',   v2:'thought',  v3:'thought',   meaning:'to use one\'s mind',      ex2:'She thought it over.', ex3:'It has been thought through carefully.' },
+  { v1:'throw',   v2:'threw',    v3:'thrown',    meaning:'to project through air',  ex2:'He threw the ball.', ex3:'The dice have been thrown.' },
+  { v1:'understand',v2:'understood',v3:'understood',meaning:'to comprehend',       ex2:'She understood the question.', ex3:'The situation has been understood.' },
+  { v1:'wake',    v2:'woke',     v3:'woken',     meaning:'to stop sleeping',        ex2:'She woke at dawn.', ex3:'He has woken up early all week.' },
+  { v1:'wear',    v2:'wore',     v3:'worn',      meaning:'to have clothing on',     ex2:'She wore a red dress.', ex3:'This jacket has been worn many times.' },
+  { v1:'win',     v2:'won',      v3:'won',       meaning:'to be victorious',        ex2:'Our team won the match.', ex3:'The trophy has been won.' },
+  { v1:'write',   v2:'wrote',    v3:'written',   meaning:'to form letters',         ex2:'She wrote a poem.', ex3:'The report has been written.' },
+];
+
+// Synonyms pool for synonym game
+const synonymPairs = [
+  { verb:'arise',   synonym:'emerge',    distractors:['vanish','create','forget'] },
+  { verb:'bear',    synonym:'endure',    distractors:['escape','ignore','refuse'] },
+  { verb:'beat',    synonym:'strike',    distractors:['whisper','float','freeze'] },
+  { verb:'begin',   synonym:'commence',  distractors:['finish','remain','hide'] },
+  { verb:'break',   synonym:'shatter',   distractors:['repair','collect','divide'] },
+  { verb:'bring',   synonym:'fetch',     distractors:['discard','lose','keep'] },
+  { verb:'build',   synonym:'construct', distractors:['demolish','observe','paint'] },
+  { verb:'buy',     synonym:'purchase',  distractors:['sell','borrow','lend'] },
+  { verb:'catch',   synonym:'capture',   distractors:['release','miss','drop'] },
+  { verb:'choose',  synonym:'select',    distractors:['reject','avoid','forget'] },
+  { verb:'come',    synonym:'arrive',    distractors:['depart','escape','vanish'] },
+  { verb:'cut',     synonym:'slice',     distractors:['glue','fold','mix'] },
+  { verb:'dig',     synonym:'excavate',  distractors:['cover','plant','water'] },
+  { verb:'do',      synonym:'perform',   distractors:['cancel','delay','pretend'] },
+  { verb:'draw',    synonym:'sketch',    distractors:['erase','type','print'] },
+  { verb:'drink',   synonym:'consume',   distractors:['pour','spill','taste'] },
+  { verb:'drive',   synonym:'operate',   distractors:['push','carry','walk'] },
+  { verb:'eat',     synonym:'devour',    distractors:['cook','serve','smell'] },
+  { verb:'fall',    synonym:'descend',   distractors:['climb','jump','freeze'] },
+  { verb:'feel',    synonym:'sense',     distractors:['see','hear','imagine'] },
+  { verb:'fight',   synonym:'battle',    distractors:['surrender','negotiate','escape'] },
+  { verb:'find',    synonym:'discover',  distractors:['lose','hide','destroy'] },
+  { verb:'fly',     synonym:'soar',      distractors:['swim','crawl','sink'] },
+  { verb:'forget',  synonym:'overlook',  distractors:['remember','recall','remind'] },
+  { verb:'give',    synonym:'provide',   distractors:['take','steal','hide'] },
+  { verb:'go',      synonym:'depart',    distractors:['stay','arrive','pause'] },
+  { verb:'grow',    synonym:'expand',    distractors:['shrink','break','fade'] },
+  { verb:'have',    synonym:'possess',   distractors:['lose','lack','avoid'] },
+  { verb:'hear',    synonym:'perceive',  distractors:['speak','ignore','whisper'] },
+  { verb:'hide',    synonym:'conceal',   distractors:['reveal','show','expose'] },
+  { verb:'hold',    synonym:'grasp',     distractors:['release','drop','push'] },
+  { verb:'keep',    synonym:'retain',    distractors:['discard','forget','share'] },
+  { verb:'know',    synonym:'understand',distractors:['doubt','forget','guess'] },
+  { verb:'lead',    synonym:'guide',     distractors:['follow','chase','block'] },
+  { verb:'leave',   synonym:'depart',    distractors:['arrive','stay','enter'] },
+  { verb:'lend',    synonym:'loan',      distractors:['borrow','steal','keep'] },
+  { verb:'lose',    synonym:'misplace',  distractors:['find','gain','keep'] },
+  { verb:'make',    synonym:'create',    distractors:['destroy','remove','erase'] },
+  { verb:'meet',    synonym:'encounter', distractors:['avoid','miss','ignore'] },
+  { verb:'pay',     synonym:'reimburse', distractors:['steal','borrow','charge'] },
+  { verb:'read',    synonym:'interpret', distractors:['write','speak','draw'] },
+  { verb:'ride',    synonym:'travel',    distractors:['walk','swim','fly'] },
+  { verb:'run',     synonym:'sprint',    distractors:['stroll','pause','sit'] },
+  { verb:'say',     synonym:'utter',     distractors:['listen','think','write'] },
+  { verb:'see',     synonym:'observe',   distractors:['hide','ignore','touch'] },
+  { verb:'send',    synonym:'dispatch',  distractors:['receive','keep','lose'] },
+  { verb:'show',    synonym:'display',   distractors:['hide','destroy','ignore'] },
+  { verb:'sing',    synonym:'chant',     distractors:['whisper','shout','draw'] },
+  { verb:'sleep',   synonym:'slumber',   distractors:['wake','run','work'] },
+  { verb:'speak',   synonym:'communicate',distractors:['listen','write','think'] },
+  { verb:'steal',   synonym:'pilfer',    distractors:['return','buy','lend'] },
+  { verb:'swim',    synonym:'paddle',    distractors:['sink','run','fly'] },
+  { verb:'take',    synonym:'acquire',   distractors:['give','lose','refuse'] },
+  { verb:'teach',   synonym:'instruct',  distractors:['learn','copy','forget'] },
+  { verb:'tell',    synonym:'inform',    distractors:['ignore','listen','forget'] },
+  { verb:'think',   synonym:'contemplate',distractors:['forget','ignore','talk'] },
+  { verb:'throw',   synonym:'hurl',      distractors:['catch','hold','drop'] },
+  { verb:'wear',    synonym:'don',       distractors:['remove','wash','fold'] },
+  { verb:'win',     synonym:'triumph',   distractors:['lose','quit','surrender'] },
+  { verb:'write',   synonym:'compose',   distractors:['erase','read','draw'] },
+];
+
+// ===================== STATE =====================
+let fcMode = 'v1v2';
+let fcDeck = [];
+let fcIndex = 0;
+let synDeck = [];
+let synIndex = 0;
+let synScore = 0;
+let synAnswered = false;
+
+// ===================== AUDIO =====================
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new AudioCtx();
+  return audioCtx;
+}
+function playTone(freq, type='sine', duration=0.12, vol=0.18) {
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.start(); osc.stop(ctx.currentTime + duration);
+  } catch(e) {}
+}
+function playFlip()    { playTone(440, 'sine', 0.1, 0.12); }
+function playNext()    { playTone(330, 'triangle', 0.1, 0.1); }
+function playCorrect() { playTone(660,'sine',0.12,0.15); setTimeout(()=>playTone(880,'sine',0.12,0.15),100); }
+function playWrong()   { playTone(220,'sawtooth',0.2,0.15); }
+function playStar()    { [523,659,784].forEach((f,i)=>setTimeout(()=>playTone(f,'sine',0.2,0.2),i*130)); }
+
+// ===================== UTILS =====================
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random()*Math.random()*(i+1))|0;
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  // double shuffle for extra randomness
+  for (let i = a.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ===================== HOME =====================
+function goHome() { showScreen('screen-home'); }
+
+// ===================== FLASHCARD =====================
+function startFC(mode) {
+  fcMode = mode;
+  fcDeck = shuffle(verbs).slice(0,10);
+  fcIndex = 0;
+  document.getElementById('fc-title').textContent = mode === 'v1v2' ? 'V1 → V2 Flashcard' : 'V1 → V2 & V3 Flashcard';
+  document.getElementById('fc-subtitle').textContent = 'Tap the card to reveal the answer';
+  showScreen('screen-fc');
+  renderFC();
+}
+
+function renderFC() {
+  const card = fcDeck[fcIndex];
+  const inner = document.getElementById('fc-inner');
+  inner.classList.remove('flipped');
+  document.getElementById('fc-front-word').textContent = card.v1;
+  document.getElementById('fc-front-meaning').textContent = card.meaning;
+  document.getElementById('fc-back-label').textContent = 'PAST SIMPLE (V2)';
+  document.getElementById('fc-back-word').textContent = card.v2;
+  const v3row = document.getElementById('fc-back-v3-row');
+  if (fcMode === 'v1v2v3') {
+    v3row.style.display = '';
+    document.getElementById('fc-back-v3').textContent = card.v3;
+    document.getElementById('fc-back-example').innerHTML =
+      `<strong>V2:</strong> ${card.ex2}<br><strong>V3:</strong> ${card.ex3}`;
+  } else {
+    v3row.style.display = 'none';
+    document.getElementById('fc-back-example').innerHTML =
+      `<strong>Example:</strong> ${card.ex2}`;
+  }
+  document.getElementById('fc-counter').textContent = `Card ${fcIndex+1} / ${fcDeck.length}`;
+  document.getElementById('fc-progress').style.width = `${((fcIndex+1)/fcDeck.length)*100}%`;
+}
+
+function flipCard() {
+  playFlip();
+  document.getElementById('fc-inner').classList.toggle('flipped');
+}
+function nextCard() {
+  playNext();
+  if (fcIndex < fcDeck.length-1) { fcIndex++; renderFC(); }
+  else { fcIndex = 0; renderFC(); }
+}
+function prevCard() {
+  playNext();
+  if (fcIndex > 0) { fcIndex--; renderFC(); }
+}
+function reshuffleCards() {
+  playTone(500,'triangle',0.15,0.15);
+  fcDeck = shuffle(verbs).slice(0,10);
+  fcIndex = 0;
+  renderFC();
+}
+
+// ===================== SYNONYM GAME =====================
+function startSynonym() {
+  showScreen('screen-syn');
+  reshuffleSyn();
+}
+
+function reshuffleSyn() {
+  synDeck = shuffle(synonymPairs).slice(0,10);
+  synIndex = 0;
+  synScore = 0;
+  renderSyn();
+}
+
+function renderSyn() {
+  if (synIndex >= synDeck.length) { showResult(); return; }
+  synAnswered = false;
+  const item = synDeck[synIndex];
+  document.getElementById('syn-qword').textContent = item.verb;
+  const verbData = verbs.find(v=>v.v1===item.verb);
+  document.getElementById('syn-qhint').textContent = verbData ? verbData.meaning : '';
+  document.getElementById('syn-counter').textContent = `Q ${synIndex+1} / ${synDeck.length}`;
+  document.getElementById('syn-progress').style.width = `${((synIndex+1)/synDeck.length)*100}%`;
+
+  const opts = shuffle([item.synonym, ...item.distractors]);
+  const grid = document.getElementById('syn-options');
+  grid.innerHTML = '';
+  opts.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'opt-btn';
+    btn.textContent = opt;
+    btn.onclick = () => answerSyn(opt, item.synonym, btn);
+    grid.appendChild(btn);
+  });
+}
+
+function answerSyn(chosen, correct, btn) {
+  if (synAnswered) return;
+  synAnswered = true;
+  if (chosen === correct) {
+    btn.classList.add('correct');
+    synScore++;
+    playCorrect();
+  } else {
+    btn.classList.add('wrong');
+    playWrong();
+    document.querySelectorAll('.opt-btn').forEach(b => {
+      if (b.textContent === correct) b.classList.add('correct');
+    });
+  }
+  document.querySelectorAll('.opt-btn').forEach(b=>b.onclick=null);
+  setTimeout(() => { synIndex++; renderSyn(); }, 900);
+}
+
+function showResult() {
+  const pct = synScore / synDeck.length;
+  const modal = document.getElementById('result-modal');
+  const starsRow = document.getElementById('stars-row');
+  starsRow.innerHTML = '';
+
+  let starCount = 1, msg = 'Keep practising!';
+  if (pct === 1) { starCount = 3; msg = '🎉 Perfect Score! You\'re a VerbMaster!'; }
+  else if (pct > 0.5) { starCount = 2; msg = '👏 Great job! Almost there!'; }
+
+  for (let i = 0; i < 3; i++) {
+    const s = document.createElement('span');
+    s.className = 'star' + (i < starCount ? ' shine' : ' dim');
+    s.textContent = '★';
+    starsRow.appendChild(s);
+    if (i < starCount) setTimeout(()=>playStar(), i*200);
+  }
+  document.getElementById('modal-score').textContent = `${synScore} / ${synDeck.length} correct`;
+  document.getElementById('modal-msg').textContent = msg;
+  modal.style.display = 'flex';
+}
+
+function closeModal() {
+  document.getElementById('result-modal').style.display = 'none';
+}
+</script>
+</body>
+</html>
